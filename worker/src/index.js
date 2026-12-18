@@ -1,5 +1,6 @@
 const MODEL = "glm-4.7-flash";
 const API_URL = "https://api.z.ai/api/paas/v4/chat/completions";
+const MAX_RATE_LIMIT_RETRIES = 3;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -17,6 +18,24 @@ function cors(origin, env) {
     "Access-Control-Allow-Headers": "Content-Type",
     "Vary": "Origin"
   };
+}
+
+function providerMessage(responseText) {
+  try {
+    const data = JSON.parse(responseText);
+    const message = data?.error?.message || data?.message || data?.error;
+    return typeof message === "string" ? message.slice(0, 300) : "Z.ai временно ограничил запросы.";
+  } catch {
+    return "Z.ai временно ограничил запросы.";
+  }
+}
+
+function retryDelay(response, attempt) {
+  const retryAfter = Number(response.headers.get("Retry-After"));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) {
+    return Math.min(retryAfter * 1000, 15_000);
+  }
+  return 1500 * (2 ** attempt) + Math.floor(Math.random() * 800);
 }
 
 export default {
@@ -70,25 +89,43 @@ export default {
     }
 
     try {
-      const upstream = await fetch(API_URL, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${env.GLM_API_KEY}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: MODEL,
-          messages,
-          max_tokens: 8192,
-          temperature: 0.2,
-          thinking: { type: "disabled" },
-          stream: false
-        }),
-        signal: AbortSignal.timeout(240_000)
-      });
-      const responseText = await upstream.text();
+      const payload = {
+        model: MODEL,
+        messages,
+        max_tokens: 8192,
+        temperature: 0.2,
+        thinking: { type: "disabled" },
+        stream: false
+      };
+
+      // GLM-4.7-Flash allows one concurrent request on this account.
+      // Back off and retry when another visitor is using the shared key.
+      let upstream;
+      let responseText = "";
+      for (let attempt = 0; attempt <= MAX_RATE_LIMIT_RETRIES; attempt++) {
+        upstream = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${env.GLM_API_KEY}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(240_000)
+        });
+        responseText = await upstream.text();
+        if (upstream.status !== 429 || attempt === MAX_RATE_LIMIT_RETRIES) break;
+        await new Promise(resolve => setTimeout(resolve, retryDelay(upstream, attempt)));
+      }
+
       if (!upstream.ok) {
-        return json({ error: "The model provider returned an error.", providerStatus: upstream.status }, upstream.status, corsHeaders);
+        const details = upstream.status === 429
+          ? { providerMessage: providerMessage(responseText), retries: MAX_RATE_LIMIT_RETRIES }
+          : {};
+        return json({
+          error: "The model provider returned an error.",
+          providerStatus: upstream.status,
+          ...details
+        }, upstream.status, corsHeaders);
       }
       let result;
       try { result = JSON.parse(responseText); }
