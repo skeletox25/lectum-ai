@@ -68,8 +68,13 @@ export async function generateBuiltin({text,level,study=0,synthesis=false},signa
       body:JSON.stringify({messages})
     });
     if(!response.ok){
-      const message=({401:'Ключ GLM не принят. Проверьте секрет GLM_API_KEY в Cloudflare.',403:'Cloudflare отклонил запрос. Проверьте разрешённый адрес сайта.',404:'Адрес Worker или маршрут API не найден.',429:'Достигнут лимит запросов. Попробуйте позже.',413:'Слишком большой запрос.'})[response.status];
-      return {error:`Встроенная GLM-4.7-Flash (${response.status}). ${message||'Проверьте настройки Cloudflare и доступность Z.ai.'}`,split:response.status===413};
+      let providerMessage='';
+      try{
+        const details=await response.json();
+        if(typeof details.providerMessage==='string')providerMessage=` Подробности Z.ai: ${details.providerMessage}`;
+      }catch{}
+      const message=({401:'Ключ GLM не принят. Проверьте секрет GLM_API_KEY в Cloudflare.',403:'Cloudflare отклонил запрос. Проверьте разрешённый адрес сайта.',404:'Адрес Worker или маршрут API не найден.',429:'После нескольких повторов Z.ai всё ещё отклоняет запрос. Возможно, общая очередь занята или исчерпана квота.',413:'Слишком большой запрос.'})[response.status];
+      return {error:`Встроенная GLM-4.7-Flash (${response.status}). ${message||'Проверьте настройки Cloudflare и доступность Z.ai.'}${providerMessage}`,split:response.status===413};
     }
     const data=await response.json();
     const choice=data.choices?.[0];
