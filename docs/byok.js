@@ -38,7 +38,7 @@ export async function generate(config,{text,level,study=0,synthesis=false},signa
   try {
     const response=await request(endpoint,{method:'POST',signal:AbortSignal.any([signal,AbortSignal.timeout(offline?900000:240000)]),headers,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify(body)});
     if(!response.ok){
-      const message=({401:'Ключ не принят. Проверьте его в настройках.',403:'Доступ закрыт. Проверьте регион и права проекта.',404:'Модель не найдена. Проверьте её идентификатор.',429:'Достигнут лимит запросов или токенов. Проверьте квоту.',413:'Превышен объём запроса.'524:'Z.ai не успел обработать фрагмент. Lectum попробует автоматически уменьшить его.',})[response.status];
+      const message=({401:'Ключ не принят. Проверьте его в настройках.',403:'Доступ закрыт. Проверьте регион и права проекта.',404:'Модель не найдена. Проверьте её идентификатор.',429:'Достигнут лимит запросов или токенов. Проверьте квоту.',413:'Превышен объём запроса.',524:'Z.ai не успел обработать фрагмент. Lectum попробует автоматически уменьшить его.',})[response.status];
       return {error:`${name} (${response.status}). ${message||'Проверьте модель и доступность сервиса.'}`,split:response.status===413};
     }
     const responseBody=await response.json();
@@ -73,8 +73,8 @@ export async function generateBuiltin({text,level,study=0,synthesis=false},signa
         const details=await response.json();
         if(typeof details.providerMessage==='string')providerMessage=` Подробности Z.ai: ${details.providerMessage}`;
       }catch{}
-      const message=({401:'Ключ GLM не принят. Проверьте секрет GLM_API_KEY в Cloudflare.',403:'Cloudflare отклонил запрос. Проверьте разрешённый адрес сайта.',404:'Адрес Worker или маршрут API не найден.',429:'После нескольких повторов Z.ai всё ещё отклоняет запрос. Возможно, общая очередь занята или исчерпана квота.',413:'Слишком большой запрос.'})[response.status];
-      return {error:`Встроенная GLM-4.7-Flash (${response.status}). ${message||'Проверьте настройки Cloudflare и доступность Z.ai.'}${providerMessage}`,split:response.status===413};
+      const message=({401:'Ключ GLM не принят. Проверьте секрет GLM_API_KEY в Cloudflare.',403:'Cloudflare отклонил запрос. Проверьте разрешённый адрес сайта.',404:'Адрес Worker или маршрут API не найден.',429:'После нескольких повторов Z.ai всё ещё отклоняет запрос. Возможно, общая очередь занята или исчерпана квота.',413:'Слишком большой запрос.',524:'Z.ai не успел обработать фрагмент. Lectum попробует автоматически уменьшить его.'})[response.status];
+      return {error:`Встроенная GLM-4.7-Flash (${response.status}). ${message||'Проверьте настройки Cloudflare и доступность Z.ai.'}${providerMessage}`,split:response.status===413||response.status===524};
     }
     const data=await response.json();
     const choice=data.choices?.[0];
