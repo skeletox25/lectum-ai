@@ -446,7 +446,7 @@ async function analyze(){
   if(Object.hasOwn(providers,mode.value)&&!config){mode.onchange();return;}
   const modelName=config?config.model+' · '+providers[config.provider].name:mode.value==='builtin'?'GLM-4.7-Flash · Встроенная модель Lectum':'DeepSeek V4.1 Flash · Yandex AI Studio';
   const offline=config?.provider==='ollama';
-  const job=cloudMode()?(resume?.text===text && resume.level===level && resume.modelName===modelName ? resume : {text,level,modelName,parts:lectureParts(text,offline?6500:12000),outputs:[]}):null;
+  const job=cloudMode()?(resume?.text===text && resume.level===level && resume.modelName===modelName ? resume : {text,level,modelName,parts:lectureParts(text,offline?6500:mode.value==='builtin'?6000:12000),outputs:[]}):null;
   if(job){
     const remaining=job.parts.length-job.outputs.length+Number(job.parts.length>1)+1;
     const start=job.outputs.length?`Продолжить с части ${job.outputs.length+1}? Готовые части сохранены.`:'Создать конспект?';
