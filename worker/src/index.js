@@ -1,6 +1,6 @@
 const MODEL = "glm-4.7-flash";
 const API_URL = "https://api.z.ai/api/paas/v4/chat/completions";
-const MAX_RATE_LIMIT_RETRIES = 3;
+const MAX_RATE_LIMIT_RETRIES = 4;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -35,7 +35,7 @@ function retryDelay(response, attempt) {
   if (Number.isFinite(retryAfter) && retryAfter > 0) {
     return Math.min(retryAfter * 1000, 15_000);
   }
-  return 1500 * (2 ** attempt) + Math.floor(Math.random() * 800);
+  return Math.min(2000 * (2 ** attempt), 12_000) + Math.floor(Math.random() * 800);
 }
 
 export default {
@@ -119,7 +119,7 @@ export default {
 
       if (!upstream.ok) {
         const details = upstream.status === 429
-          ? { providerMessage: providerMessage(responseText), retries: MAX_RATE_LIMIT_RETRIES }
+          ? { providerMessage: providerMessage(responseText), retries: MAX_RATE_LIMIT_RETRIES, split: true }
           : upstream.status === 524
             ? { split: true, providerMessage: "Z.ai не успел обработать этот фрагмент. Lectum попробует разделить его на меньшие части." }
             : {};
