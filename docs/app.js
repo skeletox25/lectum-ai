@@ -98,6 +98,11 @@ function render() {
   $('#busy').hidden = true;
   $('#copy').disabled = !result || !sections()[active].length;
   $('#save').disabled = !result;
+  $('#keep').disabled = !result;
+  $('#keep').hidden = !result;
+  const alreadySaved = !!result && savedHistory.some(entry => entry.text === $('#lecture').value && entry.level === level);
+  $('#keep').innerHTML = icon(alreadySaved ? 'bookmark-check' : 'bookmark') + (alreadySaved ? 'Сохранено' : 'Сохранить на сайте');
+  $('#keep').setAttribute('aria-pressed',String(alreadySaved));
   $('#content').scrollTop = 0;
   if (!result) {
     $('#placeholder').hidden = false;
@@ -132,6 +137,33 @@ function render() {
 }
 let historyList = [];
 try { historyList = JSON.parse(sessionStorage.getItem('lectum-history') || '[]'); } catch {}
+const SAVED_HISTORY_STORAGE = 'lectum-saved-lectures.v1';
+let savedHistory = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(SAVED_HISTORY_STORAGE) || '[]');
+  if (Array.isArray(saved)) savedHistory = saved.filter(entry => entry && typeof entry.text === 'string' && entry.result);
+} catch {}
+function persistSavedHistory() {
+  try {
+    localStorage.setItem(SAVED_HISTORY_STORAGE, JSON.stringify(savedHistory));
+    return true;
+  } catch {
+    showToast('Не удалось сохранить: в браузере закончилось место');
+    return false;
+  }
+}
+function saveCurrentLecture() {
+  if (!result) return;
+  const entry = {text:$('#lecture').value, attachment, level, date:new Date().toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'}), result};
+  const existing = savedHistory.findIndex(item => item.text === entry.text && item.level === entry.level);
+  if (existing >= 0) savedHistory.splice(existing,1);
+  savedHistory.unshift(entry);
+  savedHistory.length = Math.min(10,savedHistory.length);
+  if (persistSavedHistory()) {
+    render();
+    showToast('Лекция и тесты сохранены на этом устройстве');
+  }
+}
 function saveHistory() {
   historyList.unshift({text:$('#lecture').value,attachment, level, date:new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}), result});
   historyList.length = Math.min(10, historyList.length);
@@ -489,6 +521,7 @@ async function analyze(){
   return;
 }
 $('#run').onclick=analyze;
+$('#keep').onclick=saveCurrentLecture;
 $('#cancel').onclick=()=>{
   if(cloudMode()&&!resume&&result&&!result.study){
     result.study=localStudy(result,$('#lecture').value,countQuestions());
@@ -534,15 +567,13 @@ function dialog(id){const d=$(id); d.querySelector('.close').addEventListener('c
 const info=dialog('#info');
 $('#help').addEventListener('click',()=>info.showModal());
 function library(){
-  $('#entries').innerHTML=historyList.length ? historyList.map((entry,i)=>`<div><button data-history="${i}">${escape(entry.attachment?.name||entry.text.slice(0,90))}<small>${escape(entry.date)} · ${$$('#levels button')[entry.level].textContent}</small></button><button data-delete="${i}" aria-label="Удалить лекцию">${icon('trash-2')}</button></div>`).join('') : '<p>Здесь появятся готовые конспекты. Откройте главную страницу и добавьте лекцию.</p>';
-  $('#forget').hidden=!historyList.length;
+  const saved=savedHistory.map((entry,i)=>({entry,kind:'saved',index:i}));
+  const recent=historyList.map((entry,i)=>({entry,kind:'recent',index:i}));
+  const entries=[...saved,...recent];
+  $('#entries').innerHTML=entries.length ? entries.map(({entry,kind,index})=>`<div><button data-${kind}="${index}">${escape(entry.attachment?.name||entry.text.slice(0,90))}<small>${escape(entry.date)} · ${$('#levels button')[entry.level].textContent} · ${kind==='saved'?'Сохранено':'До обновления'}</small></button><button data-delete-${kind}="${index}" aria-label="Удалить лекцию">${icon('trash-2')}</button></div>`).join('') : '<p>Сохранённых лекций пока нет. Откройте лекцию и нажмите «Сохранить на сайте».</p>';
+  $('#forget').hidden=!entries.length;
 }
-$('#entries').onclick=event=>{
-  const remove=event.target.closest('[data-delete]');
-  if(remove){historyList.splice(+remove.dataset.delete,1);persist();library();return;}
-  const b=event.target.closest('[data-history]');
-  if(!b)return;
-  const entry=historyList[+b.dataset.history];
+function openHistoryEntry(entry){
   replaceText(entry.text);
   attach(entry.attachment);
   chooseLevel(entry.level);
@@ -550,10 +581,22 @@ $('#entries').onclick=event=>{
   result.study??=localStudy(result,entry.text,countQuestions());
   render();
   navigate('home');
+}
+$('#entries').onclick=event=>{
+  const removeSaved=event.target.closest('[data-delete-saved]');
+  if(removeSaved){savedHistory.splice(+removeSaved.dataset.deleteSaved,1);persistSavedHistory();library();return;}
+  const removeRecent=event.target.closest('[data-delete-recent]');
+  if(removeRecent){historyList.splice(+removeRecent.dataset.deleteRecent,1);persist();library();return;}
+  const saved=event.target.closest('[data-saved]');
+  if(saved){openHistoryEntry(savedHistory[+saved.dataset.saved]);return;}
+  const recent=event.target.closest('[data-recent]');
+  if(recent)openHistoryEntry(historyList[+recent.dataset.recent]);
 };
 $('#forget').onclick=()=>{
   historyList=[];
+  savedHistory=[];
   try { sessionStorage.removeItem('lectum-history'); } catch {}
+  persistSavedHistory();
   $('#entries').innerHTML='<p>История пуста.</p>';
   $('#forget').hidden=true;
 };
