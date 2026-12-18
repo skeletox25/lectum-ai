@@ -1,0 +1,7 @@
+name = "glm-proxy"
+main = "src/index.js"
+compatibility_date = "2026-12-18"
+
+[vars]
+# Укажите точный адрес GitHub Pages, например https://username.github.io
+ALLOWED_ORIGIN = "https://skeletox25.github.io"

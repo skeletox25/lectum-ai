@@ -1,0 +1,10 @@
+node_modules/
+.cache/
+*.log
+Thumbs.db
+Desktop.ini
+.env
+.env.*
+*.env
+
+.wrangler/
