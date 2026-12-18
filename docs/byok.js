@@ -38,7 +38,7 @@ export async function generate(config,{text,level,study=0,synthesis=false},signa
   try {
     const response=await request(endpoint,{method:'POST',signal:AbortSignal.any([signal,AbortSignal.timeout(offline?900000:240000)]),headers,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify(body)});
     if(!response.ok){
-      const message=({401:'Ключ не принят. Проверьте его в настройках.',403:'Доступ закрыт. Проверьте регион и права проекта.',404:'Модель не найдена. Проверьте её идентификатор.',429:'Достигнут лимит запросов или токенов. Проверьте квоту.',413:'Превышен объём запроса.'})[response.status];
+      const message=({401:'Ключ не принят. Проверьте его в настройках.',403:'Доступ закрыт. Проверьте регион и права проекта.',404:'Модель не найдена. Проверьте её идентификатор.',429:'Достигнут лимит запросов или токенов. Проверьте квоту.',413:'Превышен объём запроса.'524:'Z.ai не успел обработать фрагмент. Lectum попробует автоматически уменьшить его.',})[response.status];
       return {error:`${name} (${response.status}). ${message||'Проверьте модель и доступность сервиса.'}`,split:response.status===413};
     }
     const responseBody=await response.json();
