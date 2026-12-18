@@ -181,12 +181,16 @@ async function openFile(file) {
       try { text=new TextDecoder('utf-8',{fatal:true}).decode(buffer); }
       catch { text=new TextDecoder('windows-1251').decode(buffer); }
     }
+    else if (file.name.toLowerCase().endsWith('.doc')) {
+      const {readLegacyDoc}=await import('./legacy-doc.js');
+      ({text,pages}=await readLegacyDoc(file,maxChars,setBusy));
+    }
     else if (/\.(docx|pptx)$/i.test(file.name)) {
       const {readOffice}=await import('./office.js');
       ({text,pages}=await readOffice(file,maxChars,setBusy));
     }
     else if (file.name.toLowerCase().endsWith('.pdf')) ({text,pages}=await readPdf(file));
-    else throw Error('Поддерживаются PDF, DOCX, PPTX и TXT.');
+    else throw Error('Поддерживаются PDF, DOC, DOCX, PPTX и TXT.');
     if (!text.trim()) throw Error('В файле не найден текст.');
     if (text.length>maxChars) throw Error(`В файле больше ${limit} символов. Разделите лекцию на части.`);
     replaceText(text);
