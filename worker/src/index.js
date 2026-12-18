@@ -120,7 +120,9 @@ export default {
       if (!upstream.ok) {
         const details = upstream.status === 429
           ? { providerMessage: providerMessage(responseText), retries: MAX_RATE_LIMIT_RETRIES }
-          : {};
+          : upstream.status === 524
+            ? { split: true, providerMessage: "Z.ai не успел обработать этот фрагмент. Lectum попробует разделить его на меньшие части." }
+            : {};
         return json({
           error: "The model provider returned an error.",
           providerStatus: upstream.status,
